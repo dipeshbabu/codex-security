@@ -207,6 +207,36 @@ test("repository secrets preserve detector and vendor validation metadata withou
   });
 });
 
+test("Wiz update timestamps reject impossible dates and preserve valid offsets", () => {
+  const packages = parse([
+    { ...wizPackage, id: "bad-date", updatedAt: "2026-02-30T10:00:00Z" },
+    {
+      ...wizPackage,
+      id: "valid-date",
+      updatedAt: "2024-02-29T11:30:00.987+01:30",
+    },
+  ]);
+  expect(packages.excluded).toMatchObject([
+    {
+      source_finding_id: "bad-date",
+      reason: "Wiz updatedAt is not a valid timestamp.",
+    },
+  ]);
+  expect(
+    packages.findings.map(({ evidence }) => evidence.source_updated_at),
+  ).toEqual([Date.UTC(2024, 1, 29, 10) / 1000]);
+
+  const secrets = parse(
+    envelope("secretInstances", [
+      { ...secret, lastUpdatedAt: "2026-10-01T10:00:00" },
+    ]),
+  );
+  expect(secrets.findings).toEqual([]);
+  expect(secrets.excluded).toMatchObject([
+    { reason: "Wiz lastUpdatedAt is not a valid timestamp." },
+  ]);
+});
+
 test("IaC keeps exact empty comparison text, the rule, file link, and logical resource separately", () => {
   const parsed = parse(envelope("iacFindings", [iac]));
   expect(parsed.excluded).toEqual([]);

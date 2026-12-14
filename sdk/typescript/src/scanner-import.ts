@@ -179,13 +179,17 @@ export function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value : null;
 }
 
-const awsTimestamp = z.iso.datetime({ offset: true });
+const zonedTimestamp = z.iso.datetime({ offset: true });
+
+export function zonedTimestampSeconds(value: string): number {
+  const parsed = zonedTimestamp.safeParse(value);
+  return parsed.success ? Date.parse(parsed.data) / 1000 : NaN;
+}
 
 /** AWS APIs use epoch seconds and AWS CLI exports use timezone-qualified ISO dates. */
 export function awsTimestampSeconds(value: unknown): number {
   if (typeof value === "number") return value;
-  const parsed = awsTimestamp.safeParse(value);
-  return parsed.success ? Date.parse(parsed.data) / 1000 : NaN;
+  return typeof value === "string" ? zonedTimestampSeconds(value) : NaN;
 }
 
 export function concreteVersion(

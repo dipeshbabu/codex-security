@@ -10,6 +10,7 @@ import {
   readScannerText,
   scannerPrimaryUrl,
   text,
+  zonedTimestampSeconds,
 } from "./scanner-import.js";
 import { isGitHubCloudHost } from "./git-remote.js";
 import { readWizCsv, wizCsvFinding, wizCsvRepositoryUrl } from "./wiz-csv.js";
@@ -187,7 +188,7 @@ function sourceRepository(
 function updatedAt(value: unknown, field: string): number | null {
   const timestamp = text(value);
   if (!timestamp) return null;
-  const seconds = Date.parse(timestamp) / 1000;
+  const seconds = zonedTimestampSeconds(timestamp);
   if (!Number.isFinite(seconds) || seconds < 0)
     throw new Error(`Wiz ${field} is not a valid timestamp.`);
   return Math.floor(seconds);
