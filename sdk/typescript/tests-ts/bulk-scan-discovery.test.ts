@@ -191,6 +191,25 @@ describe("bulk scan repository discovery", () => {
     expect(messages.join("")).toContain("Found 2 repositories");
   });
 
+  test("writes each repository once when GitHub repeats it on a later page", async () => {
+    const root = await temporaryDirectory();
+    const { dependencies, messages, repositories } = wizard(root);
+    repositories
+      .mockReturnValueOnce(page(["acme/one"], "next"))
+      .mockReturnValueOnce(page(["ACME/One", "acme/two"]));
+
+    const result = await runBulkScanWizard(dependencies);
+
+    expect(
+      (await readFile(result!.inputPath, "utf8")).trim().split(/\r?\n/),
+    ).toEqual([
+      "id,repository,revision",
+      `acme--one,https://github.com/acme/one.git,${REVISION}`,
+      `acme--two,https://github.com/acme/two.git,${REVISION}`,
+    ]);
+    expect(messages.join("")).toContain("Found 2 repositories.");
+  });
+
   test("rejects an absent repository list before writing a partial inventory", async () => {
     const root = await temporaryDirectory();
     const { dependencies, repositories } = wizard(root);

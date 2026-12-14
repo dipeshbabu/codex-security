@@ -274,7 +274,7 @@ async function discoverGitHubRepositories(
   cutoff: number,
   signal?: AbortSignal,
 ): Promise<GitHubRepository[]> {
-  const repositories: GitHubRepository[] = [];
+  const repositories = new Map<string, GitHubRepository>();
   const cursors = new Set<string>();
   let cursor: string | null = null;
 
@@ -291,15 +291,19 @@ async function discoverGitHubRepositories(
 
     for (const repository of connection.nodes) {
       if (!repository?.pushedAt) continue;
-      if (Date.parse(repository.pushedAt) < cutoff) return repositories;
+      if (Date.parse(repository.pushedAt) < cutoff)
+        return [...repositories.values()];
       if (!repository.defaultBranchRef?.target) continue;
-      repositories.push({
-        fullName: repository.nameWithOwner,
-        url: `https://${host}/${repository.nameWithOwner}.git`,
+      const fullName = repository.nameWithOwner;
+      const key = fullName.toLowerCase();
+      if (repositories.has(key)) continue;
+      repositories.set(key, {
+        fullName,
+        url: `https://${host}/${fullName}.git`,
         revision: repository.defaultBranchRef.target.oid.toLowerCase(),
       });
     }
-    if (!connection.pageInfo.hasNextPage) return repositories;
+    if (!connection.pageInfo.hasNextPage) return [...repositories.values()];
     cursor = connection.pageInfo.endCursor;
     if (!cursor || cursors.has(cursor))
       throw new Error("GitHub returned invalid repository pagination.");
